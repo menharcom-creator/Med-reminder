@@ -1,0 +1,33 @@
+name: Build APK
+on:
+  workflow_dispatch:
+  push:
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack Android project from the HTML
+        run: |
+          python3 - <<'PY'
+          import re,base64,io,zipfile,glob,shutil,os
+          f=glob.glob('*.html')[0]
+          h=open(f,encoding='utf-8').read()
+          b=re.search(r'<!--PROJECT_B64\s*(.*?)\s*PROJECT_B64-->',h,re.S).group(1)
+          zipfile.ZipFile(io.BytesIO(base64.b64decode(b))).extractall('proj')
+          os.makedirs('proj/app/src/main/assets',exist_ok=True)
+          shutil.copy(f,'proj/app/src/main/assets/index.html')
+          PY
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
+      - run: gradle assembleRelease --no-daemon
+        working-directory: proj
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MDR-APK
+          path: proj/app/build/outputs/apk/release/*.apk
